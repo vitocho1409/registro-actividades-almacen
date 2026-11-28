@@ -1,0 +1,9 @@
+Coloca aqui las capturas del tablero.
+
+tablero.png    Pagina de gestion, sin nombres de personas. Es la que usa el README.
+qr.png         Opcional: el afiche del QR en el almacen.
+
+Antes de subir cualquier captura, revisa que no se vea:
+  - ningun nombre de colaborador
+  - ninguna URL de flujo de Power Automate (llevan la firma dentro)
+  - el nombre o el logo de la empresa

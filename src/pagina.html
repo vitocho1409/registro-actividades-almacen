@@ -1,0 +1,281 @@
+<!--
+  Pagina de registro — version de demostracion.
+
+  En produccion este archivo NO se sirve como archivo: su contenido va dentro de
+  la accion "Respuesta" del flujo PAGINA, y los arreglos GENTE y ACTIVIDADES se
+  inyectan ahi con dos expresiones:
+
+      var GENTE       = string(body('MapGente'));
+      var ACTIVIDADES = string(body('MapActs'));
+
+  Aqui van con datos de ejemplo para que el archivo se pueda abrir y probar.
+  Las dos URLs son marcadores: las reales llevan una firma y son credenciales.
+-->
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro de Actividades</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,sans-serif;margin:0;padding:16px 16px 40px;background:#f4f5f7;color:#16222e}
+h1{font-size:21px;margin:6px 0 2px}
+p.sub{margin:0 0 16px;color:#5a6472;font-size:15px}
+.b{display:block;width:100%;padding:17px 16px;margin-bottom:9px;font-size:17px;text-align:left;border:1px solid #d6dae0;border-radius:12px;background:#fff;color:#16222e;cursor:pointer}
+.b:active{background:#eef1f5}
+.fin{background:#c0392b;color:#fff;border-color:#c0392b;text-align:center;font-weight:600;font-size:20px;padding:22px}
+.ini{background:#0a7a4a;color:#fff;border-color:#0a7a4a;text-align:center;font-weight:600;font-size:20px;padding:22px}
+.volver{background:none;border:none;color:#5a6472;font-size:15px;padding:12px 0;cursor:pointer;text-decoration:underline}
+.hide{display:none}
+.card{background:#fff;border:1px solid #d6dae0;border-radius:12px;padding:16px;margin-bottom:14px}
+.card.on{border-color:#0a7a4a;border-width:2px}
+.k{font-size:13px;color:#5a6472;text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}
+.v{font-size:19px;font-weight:600;line-height:1.3}
+.t{font-size:15px;color:#5a6472;margin-top:5px}
+.nom{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.nom b{font-size:19px}
+.lnk{background:none;border:none;color:#2563a8;font-size:14px;cursor:pointer;text-decoration:underline;padding:0}
+.hoy{margin-top:22px}
+.hoy h2{font-size:14px;color:#5a6472;text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+.fila{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #e4e7eb;font-size:15px}
+.fila:last-child{border-bottom:none}
+.fila span:last-child{color:#5a6472;white-space:nowrap}
+.tot{display:flex;justify-content:space-between;padding:11px 0 0;font-weight:600;font-size:15px}
+.msg{text-align:center;padding:50px 16px}
+.msg .ico{font-size:46px;line-height:1}
+.msg .txt{font-size:19px;margin:16px 0 26px;line-height:1.4}
+.spin{text-align:center;padding:70px 16px;color:#5a6472;font-size:17px}
+.err{color:#c0392b}
+</style>
+<script>
+var URL_FLUJO  = "URL_DEL_FLUJO_HTTP";
+var URL_ESTADO = "URL_DEL_FLUJO_ESTADO";
+
+var FAMILIAS = ["Tubos","Bobinas","Perfiles","Planchas","Todos","No Aplica"];
+
+/* En produccion estos dos arreglos los inyecta el flujo desde SharePoint. */
+var GENTE = ["ANA TORRES","BRUNO DIAZ","CARLA MENDOZA","DIEGO ROJAS"];
+var ACTIVIDADES = [
+  {n:"Clasificacion / Conteo / Separacion", f:true},
+  {n:"Despacho / Precarga / Picking",       f:true},
+  {n:"Acondicionado",                       f:true},
+  {n:"Inventario",                          f:true},
+  {n:"Optimizacion de espacios",            f:true},
+  {n:"Orden y limpieza",                    f:false},
+  {n:"Charlas de seguridad",                f:false},
+  {n:"Almuerzo",                            f:false}
+];
+</script>
+</head><body>
+
+<div id="p0" class="spin">Cargando...</div>
+
+<div id="p1" class="hide">
+  <h1>&iquest;Qui&eacute;n eres?</h1>
+  <p class="sub">Toca tu nombre. Solo te lo pregunto una vez.</p>
+  <div id="gente"></div>
+</div>
+
+<div id="p2" class="hide">
+  <div class="nom"><b id="nom"></b><button class="lnk" id="btnOtro">No soy yo</button></div>
+  <div id="estado"></div>
+  <div id="acciones"></div>
+  <div class="hoy" id="hoy"></div>
+</div>
+
+<div id="p3" class="hide">
+  <h1>&iquest;Qu&eacute; actividad?</h1>
+  <p class="sub">Toca la que vas a empezar</p>
+  <div id="acts"></div>
+  <button class="volver" id="btnAtras1">&larr; Atr&aacute;s</button>
+</div>
+
+<div id="p4" class="hide">
+  <h1>&iquest;Con qu&eacute; material?</h1>
+  <p class="sub" id="subFam"></p>
+  <div id="fams"></div>
+  <button class="volver" id="btnAtras2">&larr; Atr&aacute;s</button>
+</div>
+
+<div id="p5" class="spin hide">Enviando...</div>
+
+<div id="p6" class="msg hide">
+  <div class="ico" id="rIco"></div>
+  <div class="txt" id="rTxt"></div>
+  <button class="b ini" id="btnOk">Continuar</button>
+</div>
+
+<script>
+var quien = "";
+var acto = "";
+var datos = { abierta: [], hoy: [] };
+var reloj = null;
+
+function $(id){ return document.getElementById(id); }
+
+function ir(p){
+  var todas = ["p0","p1","p2","p3","p4","p5","p6"];
+  for (var i=0;i<todas.length;i++){
+    var el = $(todas[i]);
+    var base = "";
+    if (todas[i]==="p0" || todas[i]==="p5") base = "spin";
+    if (todas[i]==="p6") base = "msg";
+    el.className = (todas[i]===p) ? base : (base ? base+" hide" : "hide");
+  }
+  window.scrollTo(0,0);
+}
+
+/* El nombre vive en el dispositivo, no en el servidor: asi la pagina no necesita
+   sesion ni cookie, y un celular prestado se resuelve con "No soy yo". */
+function guardarNombre(n){
+  quien = n;
+  try { localStorage.setItem("regact_quien", n); } catch(e){}
+}
+function leerNombre(){
+  try { return localStorage.getItem("regact_quien") || ""; } catch(e){ return ""; }
+}
+
+function hhmm(iso){
+  if (!iso) return "";
+  var d = new Date(iso);
+  var h = d.getHours(), m = d.getMinutes();
+  return (h<10?"0":"")+h+":"+(m<10?"0":"")+m;
+}
+
+function transcurrido(iso){
+  var ms = Date.now() - new Date(iso).getTime();
+  if (ms < 0) ms = 0;
+  var min = Math.floor(ms/60000);
+  return Math.floor(min/60)+"h "+((min%60)<10?"0":"")+(min%60)+"m";
+}
+
+function cargarEstado(){
+  ir("p0");
+  fetch(URL_ESTADO + "&colaborador=" + encodeURIComponent(quien))
+    .then(function(r){ return r.text(); })
+    .then(function(t){ datos = JSON.parse(t); pintar(); ir("p2"); })
+    .catch(function(){ datos = { abierta: [], hoy: [] }; pintar(); ir("p2"); });
+}
+
+function pintar(){
+  $("nom").textContent = quien;
+  var abierta = (datos.abierta && datos.abierta.length) ? datos.abierta[0] : null;
+  var est = $("estado"), acc = $("acciones");
+  est.innerHTML = ""; acc.innerHTML = "";
+
+  if (abierta){
+    var c = document.createElement("div");
+    c.className = "card on";
+    c.innerHTML = "<div class=\"k\">En curso</div><div class=\"v\"></div><div class=\"t\" id=\"reloj\"></div>";
+    est.appendChild(c);
+    c.querySelector(".v").textContent = abierta.a;
+    $("reloj").textContent = "Desde las " + hhmm(abierta.i) + " · llevas " + transcurrido(abierta.i);
+
+    var bf = document.createElement("button");
+    bf.className = "b fin"; bf.textContent = "TERMINAR"; bf.onclick = terminar;
+    acc.appendChild(bf);
+
+    if (reloj) clearInterval(reloj);
+    reloj = setInterval(function(){
+      var r = $("reloj");
+      if (r) r.textContent = "Desde las " + hhmm(abierta.i) + " · llevas " + transcurrido(abierta.i);
+    }, 30000);
+  } else {
+    var c2 = document.createElement("div");
+    c2.className = "card";
+    c2.innerHTML = "<div class=\"k\">En curso</div><div class=\"v\">Nada abierto</div>";
+    est.appendChild(c2);
+    var bi = document.createElement("button");
+    bi.className = "b ini"; bi.textContent = "INICIAR actividad";
+    bi.onclick = function(){ ir("p3"); };
+    acc.appendChild(bi);
+  }
+
+  var hoy = $("hoy"); hoy.innerHTML = "";
+  var lista = datos.hoy || [];
+  if (lista.length){
+    var h2 = document.createElement("h2"); h2.textContent = "Hoy"; hoy.appendChild(h2);
+    var total = 0;
+    for (var i=0;i<lista.length;i++){
+      var r = lista[i];
+      var f = document.createElement("div"); f.className = "fila";
+      var s1 = document.createElement("span"); s1.textContent = r.a || "";
+      var s2 = document.createElement("span");
+      s2.textContent = r.f ? (hhmm(r.i)+" - "+hhmm(r.f)) : (hhmm(r.i)+" - en curso");
+      f.appendChild(s1); f.appendChild(s2); hoy.appendChild(f);
+      total += Number(r.h) || 0;
+    }
+    var t = document.createElement("div"); t.className = "tot";
+    var t1 = document.createElement("span"); t1.textContent = "Total";
+    var t2 = document.createElement("span"); t2.textContent = (Math.round(total*100)/100) + " h";
+    t.appendChild(t1); t.appendChild(t2); hoy.appendChild(t);
+  }
+}
+
+function enviar(qs){
+  ir("p5");
+  fetch(URL_FLUJO + qs)
+    .then(function(r){ return r.text(); })
+    .then(mostrar)
+    .catch(function(){ mostrar("✕ No se pudo enviar. Revisa tu señal."); });
+}
+
+/* El flujo responde texto plano que empieza por el simbolo de exito o de error.
+   Si lleva un espacio delante, siempre se pinta como error. */
+function mostrar(txt){
+  var ok = txt.indexOf("✓") === 0;
+  $("rIco").textContent = ok ? "✓" : "✕";
+  $("rIco").className = ok ? "ico" : "ico err";
+  $("rTxt").textContent = txt.replace("✓","").replace("✕","").trim();
+  ir("p6");
+}
+
+function terminar(){
+  enviar("&colaborador=" + encodeURIComponent(quien) + "&accion=FIN");
+}
+
+function iniciar(nombreAct, familia){
+  var qs = "&colaborador=" + encodeURIComponent(quien) + "&actividad=" + encodeURIComponent(nombreAct);
+  if (familia) qs = qs + "&familia=" + encodeURIComponent(familia);
+  enviar(qs);
+}
+
+function boton(texto, fn){
+  var b = document.createElement("button");
+  b.className = "b"; b.textContent = texto; b.onclick = fn;
+  return b;
+}
+
+var cajaGente = $("gente");
+for (var i=0;i<GENTE.length;i++){
+  (function(n){
+    cajaGente.appendChild(boton(n, function(){ guardarNombre(n); cargarEstado(); }));
+  })(GENTE[i]);
+}
+
+var cajaActs = $("acts");
+for (var j=0;j<ACTIVIDADES.length;j++){
+  (function(a){
+    cajaActs.appendChild(boton(a.n, function(){
+      acto = a.n;
+      if (a.f){ $("subFam").textContent = a.n; ir("p4"); }
+      else { iniciar(a.n, ""); }
+    }));
+  })(ACTIVIDADES[j]);
+}
+
+var cajaFams = $("fams");
+for (var k=0;k<FAMILIAS.length;k++){
+  (function(x){ cajaFams.appendChild(boton(x, function(){ iniciar(acto, x); })); })(FAMILIAS[k]);
+}
+
+$("btnOtro").onclick = function(){
+  try { localStorage.removeItem("regact_quien"); } catch(e){}
+  quien = ""; ir("p1");
+};
+$("btnAtras1").onclick = function(){ ir("p2"); };
+$("btnAtras2").onclick = function(){ ir("p3"); };
+$("btnOk").onclick = function(){ cargarEstado(); };
+
+var guardado = leerNombre();
+if (guardado){ quien = guardado; cargarEstado(); } else { ir("p1"); }
+</script>
+</body></html>
